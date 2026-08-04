@@ -46,7 +46,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	newAssetPath := getAssetPath(videoID,mediaType)
+	newAssetPath := getAssetPath(mediaType)
 	diskFilePath := cfg.getAssetDiskPath(newAssetPath)
 	assetFile, err := os.Create(diskFilePath)
 	if err != nil {
