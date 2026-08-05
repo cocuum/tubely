@@ -11,6 +11,7 @@ import (
 )
 
 func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Request) {
+	const maxMemory = 10 << 20 // 10MB
 	videoIDString := r.PathValue("videoID")
 	videoID, err := uuid.Parse(videoIDString)
 	if err != nil {
@@ -30,7 +31,6 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	const maxMemory = 10 << 20 // 10MB
 	r.ParseMultipartForm(maxMemory)
 
 	file, header, err := r.FormFile("thumbnail")
@@ -46,8 +46,8 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	newAssetPath := getAssetPath(mediaType)
-	diskFilePath := cfg.getAssetDiskPath(newAssetPath)
+	newAssetKey := getAssetKey(mediaType)
+	diskFilePath := cfg.getAssetDiskPath(newAssetKey)
 	assetFile, err := os.Create(diskFilePath)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Unable to create thumbnail file", err)
@@ -71,7 +71,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusUnauthorized, "Invalid User/User not authorized", err)
 		return
 	}
-	url := cfg.getAssetURL(newAssetPath)
+	url := cfg.getImageURL(newAssetKey)
 	video.ThumbnailURL = &url
 
 	err = cfg.db.UpdateVideo(video)

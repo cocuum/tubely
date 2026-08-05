@@ -16,7 +16,7 @@ func (cfg apiConfig) ensureAssetsDir() error {
 	return nil
 }
 
-func getAssetPath(mediaType string) string {
+func getAssetKey(mediaType string) string {
 	ext := mediaTypeToExt(mediaType)
 	key := make([]byte, 32)
 	rand.Read(key)
@@ -28,8 +28,12 @@ func (cfg apiConfig) getAssetDiskPath(assetPath string) string {
 	return filepath.Join(cfg.assetsRoot, assetPath)
 }
 
-func (cfg apiConfig) getAssetURL(assetPath string) string {
-	return fmt.Sprintf("http://localhost:%s/assets/%s", cfg.port, assetPath)
+func (cfg apiConfig) getImageURL(assetKey string) string {
+	return fmt.Sprintf("http://localhost:%s/assets/%s", cfg.port, assetKey)
+}
+
+func (cfg apiConfig) getVideoURL(assetKey string) string {
+	return fmt.Sprintf("https://%s.s3.%s.amazonaws.com/%s", cfg.s3Bucket,cfg.s3Region,assetKey)
 }
 
 func mediaTypeToExt(mediaType string) string {
