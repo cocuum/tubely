@@ -5,16 +5,20 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"path"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/bootdotdev/learn-file-storage-s3-golang-starter/internal/auth"
 	"github.com/google/uuid"
 )
 
 func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request) {
+	//Set upload limit to 1GB
 	const maxMemory = 1 << 30 // 1GB
-	http.MaxBytesReader(w, r.Body, maxMemory)
+	r.Body =http.MaxBytesReader(w, r.Body, maxMemory)
 	
+	//Collect videoID from path
 	videoIDString := r.PathValue("videoID")
 	videoID, err := uuid.Parse(videoIDString)
 	if err != nil {
@@ -22,24 +26,26 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	//Auth user
 	token, err := auth.GetBearerToken(r.Header)
 	if err != nil {
 		respondWithError(w, http.StatusUnauthorized, "Couldn't find JWT", err)
 		return
 	}
-
 	userID, err := auth.ValidateJWT(token, cfg.jwtSecret)
 	if err != nil {
 		respondWithError(w, http.StatusUnauthorized, "Couldn't validate JWT", err)
 		return
 	}
 
+	//Collect video data from DB
 	video, err := cfg.db.GetVideo(videoID)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Unable to retrieve video data", err)
 		return
 	}
 
+	//Auth video to user
 	if video.UserID != userID {
 		respondWithError(w, http.StatusUnauthorized, "Invalid User/User not authorized", err)
 		return
@@ -53,11 +59,14 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 	defer file.Close()
 
 	mediaType, _, err := mime.ParseMediaType(header.Header.Get("Content-Type"))
+	if err != nil {
+		respondWithError(w, http.StatusBadRequest, "Invalid Content-Type", err)
+		return
+	}
 	if mediaType != "video/mp4" {
 		respondWithError(w, http.StatusBadRequest, "Invalid content type for video", err)
 		return
 	}
-	newAssetKey := getAssetKey(mediaType)
 
 	tmpFile, err := os.CreateTemp("", "upload_vTubely.mp4")
 	if err != nil {
@@ -66,33 +75,50 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 	}
 	defer os.Remove(tmpFile.Name())
 	defer tmpFile.Close()
-
+	
 	_,err = io.Copy(tmpFile, file)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Unable to copy tmp video file", err)
 		return
 	}
-
+	
 	_,err = tmpFile.Seek(0, io.SeekStart)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Unable to seek tmp video file", err)
 		return
 	}
 
+	//Determine prefix based on aspect ratio
+	prefix := ""
+	aspectRatio, err := getVideoAspectRatio(tmpFile.Name())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Unable to retrieve video aspect ratio", err)
+		return
+	}
+	switch aspectRatio {
+	case "16:9":
+		prefix = "landscape"
+	case "9:16":
+		prefix = "portrait"
+	default:
+		prefix = "other"
+	}
+
+	newAssetKey := getAssetKey(mediaType)
+	newAssetKey = path.Join(prefix, newAssetKey)
 	_,err = cfg.s3Client.PutObject(r.Context(), &s3.PutObjectInput{
-		Bucket: &cfg.s3Bucket,
-		Key: &newAssetKey,
+		Bucket: aws.String(cfg.s3Bucket),
+		Key: aws.String(newAssetKey),
 		Body: tmpFile,
-		ContentType: &mediaType,
+		ContentType: aws.String(mediaType),
 	})
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Unable to seek tmp video file", err)
+		respondWithError(w, http.StatusInternalServerError, "Unable to upload video file", err)
 		return
 	}
 
-	url := cfg.getVideoURL(newAssetKey)
+	url := cfg.getObjectURL(newAssetKey)
 	video.VideoURL = &url
-
 	err = cfg.db.UpdateVideo(video)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError ,"Unable to update video data", err)

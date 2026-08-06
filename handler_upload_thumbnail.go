@@ -71,7 +71,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusUnauthorized, "Invalid User/User not authorized", err)
 		return
 	}
-	url := cfg.getImageURL(newAssetKey)
+	url := cfg.getAssetURL(newAssetKey)
 	video.ThumbnailURL = &url
 
 	err = cfg.db.UpdateVideo(video)

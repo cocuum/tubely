@@ -28,11 +28,11 @@ func (cfg apiConfig) getAssetDiskPath(assetPath string) string {
 	return filepath.Join(cfg.assetsRoot, assetPath)
 }
 
-func (cfg apiConfig) getImageURL(assetKey string) string {
+func (cfg apiConfig) getAssetURL(assetKey string) string {
 	return fmt.Sprintf("http://localhost:%s/assets/%s", cfg.port, assetKey)
 }
 
-func (cfg apiConfig) getVideoURL(assetKey string) string {
+func (cfg apiConfig) getObjectURL(assetKey string) string {
 	return fmt.Sprintf("https://%s.s3.%s.amazonaws.com/%s", cfg.s3Bucket,cfg.s3Region,assetKey)
 }
 
