@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
 
 	"github.com/bootdotdev/learn-file-storage-s3-golang-starter/internal/auth"
@@ -165,4 +166,34 @@ func getVideoAspectRatio(filePath string) (string, error) {
 	}
 	return "other", nil
 
+}
+
+func processVideoForFastStart(inputfilePath string) (string, error) {
+	outputPath := fmt.Sprintf("%s.processing", inputfilePath)
+	
+	cmd := exec.Command(
+		"ffmpeg",
+		"-i",
+		inputfilePath,
+		"-c","copy",
+		"-movflags","faststart",
+		"-f","mp4",
+		outputPath,
+	)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("error processing video: %s, %v", stderr.String(), err)
+	}
+
+	fileInfo, err := os.Stat(outputPath)
+	if err != nil {
+		return "", fmt.Errorf("could not stat processed file: %v", err)
+	}
+	if fileInfo.Size() == 0 {
+		return "", fmt.Errorf("processed file is empty")
+	}
+
+	return outputPath, nil
 }

@@ -106,10 +106,25 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 
 	newAssetKey := getAssetKey(mediaType)
 	newAssetKey = path.Join(prefix, newAssetKey)
+
+	processedFilePath, err := processVideoForFastStart(tmpFile.Name())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Error process video", err)
+		return
+	}
+	defer os.Remove(processedFilePath)
+
+	processedFile, err := os.Open(processedFilePath)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Unable to open processed file", err)
+	}
+	defer processedFile.Close()
+
+	//Upload to s3
 	_,err = cfg.s3Client.PutObject(r.Context(), &s3.PutObjectInput{
 		Bucket: aws.String(cfg.s3Bucket),
 		Key: aws.String(newAssetKey),
-		Body: tmpFile,
+		Body: processedFile,
 		ContentType: aws.String(mediaType),
 	})
 	if err != nil {
