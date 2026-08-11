@@ -17,10 +17,10 @@ func (cfg apiConfig) ensureAssetsDir() error {
 }
 
 func getAssetKey(mediaType string) string {
-	ext := mediaTypeToExt(mediaType)
 	key := make([]byte, 32)
 	rand.Read(key)
 	mediaID := base64.RawURLEncoding.EncodeToString(key)
+	ext := mediaTypeToExt(mediaType)
 	return fmt.Sprintf("%s%s", mediaID, ext)
 }
 
