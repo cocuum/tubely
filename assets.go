@@ -33,7 +33,7 @@ func (cfg apiConfig) getAssetURL(assetKey string) string {
 }
 
 func (cfg apiConfig) getObjectURL(assetKey string) string {
-	return fmt.Sprintf("https://%s.s3.%s.amazonaws.com/%s", cfg.s3Bucket,cfg.s3Region,assetKey)
+	return fmt.Sprintf("https://%s/%s", cfg.s3CfDistribution,assetKey)
 }
 
 func mediaTypeToExt(mediaType string) string {
